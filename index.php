@@ -290,6 +290,7 @@ $csrfToken = (string) $_SESSION['csrf_token'];
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6eee5">
+    <link rel="stylesheet" href="<?= h($s3BaseUrl . '/styles.css') ?>">
     <title>Lanitas de Marysabel — Taller de Tejido &amp; Tienda de Insumos</title>
     <style>
         :root {
@@ -388,7 +389,7 @@ $csrfToken = (string) $_SESSION['csrf_token'];
             <div class="brand">
                 <div class="logo" aria-label="Logotipo de Lanitas de Marysabel">
                     <span aria-hidden="true">M</span>
-                    <img src="<?= h($s3BaseUrl . '/logo.png') ?>" alt="Logotipo de Lanitas de Marysabel" onerror="this.remove()">
+                    <img src="<?= h($s3BaseUrl . '/logo.jpeg') ?>" alt="Logotipo de Lanitas de Marysabel" onerror="this.remove()">
                 </div>
                 <h1>Lanitas de Marysabel</h1>
             </div>
@@ -396,7 +397,7 @@ $csrfToken = (string) $_SESSION['csrf_token'];
         </div>
         <div class="banner">
             <div class="banner-fallback">Un ovillo, mil ideas<span>Taller de tejido &amp; tienda de insumos</span></div>
-            <img src="<?= h($s3BaseUrl . '/banner.jpg') ?>" alt="Banner del taller Lanitas de Marysabel" onerror="this.remove()">
+            <img src="<?= h($s3BaseUrl . '/banner.jpeg') ?>" alt="Banner del taller Lanitas de Marysabel" onerror="this.remove()">
         </div>
     </header>
 

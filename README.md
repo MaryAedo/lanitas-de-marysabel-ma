@@ -51,9 +51,14 @@ Defina estas variables en el entorno de Apache/PHP o en el User Data de la insta
 | `DB_NAME` | Nombre de la base de datos; por defecto `lanitas_ma`. |
 | `DB_USER` | Usuario MySQL de la aplicación. |
 | `DB_PASS` | Contraseña MySQL de la aplicación. |
-| `S3_BASE_URL` | URL base de los recursos estáticos; por defecto `https://web-static-ma-421627380147.s3.us-east-1.amazonaws.com`. La app intenta cargar `logo.png` y `banner.jpg`; usa un fallback si no están disponibles. |
+| `S3_BASE_URL` | URL base de los recursos estáticos; por defecto `https://web-static-ma-421627380147.s3.us-east-1.amazonaws.com`. La app carga `logo.jpeg`, `banner.jpeg` y `styles.css`; usa un fallback si las imágenes no están disponibles. |
 
 No guardes credenciales en el repositorio. En producción, usa AWS Secrets Manager o Parameter Store y limita el acceso a la instancia mediante un perfil IAM. Permite tráfico entrante al puerto MySQL de `db-ma` únicamente desde el grupo de seguridad de `asg-ma`.
+
+## Artefactos Cloud y Recursos Estáticos (`cloud/`)
+
+- `cloud/user-data.sh`: instala Apache, PHP y las dependencias, configura el sitio y descarga el código desde la rama principal. Antes de usarlo, sustituye `<ENDPOINT_DE_DB_MA>` por el endpoint de RDS. El script obtiene la contraseña como SecureString de Parameter Store en `/lanitas-ma/DB_PASS`; asigna al perfil IAM de EC2 el permiso `ssm:GetParameter` para ese parámetro y `kms:Decrypt` si usa una clave KMS administrada por el cliente.
+- `cloud/s3-assets/`: archivos para publicar en el bucket `web-static-ma-421627380147`: `logo.jpeg`, `banner.jpeg`, `styles.css` y `bucket-policy.json`. La política permite lectura pública de objetos del bucket, así que no almacenes allí contenido privado.
 
 ## Despliegue en Amazon Linux 2023
 
@@ -61,30 +66,9 @@ No guardes credenciales en el repositorio. En producción, usa AWS Secrets Manag
 2. Crea `db-ma` como RDS MySQL Multi-AZ en subredes privadas. Crea la base `lanitas_ma` y el usuario de aplicación, o ejecuta `schema.sql` con una cuenta autorizada.
 3. Configura el Security Group de EC2 para recibir tráfico web solo desde `alb-ma`; permite salida TCP 3306 desde EC2 hacia el Security Group de RDS.
 4. Crea un Launch Template `lt-ma`, el Auto Scaling Group `asg-ma` distribuido en dos zonas y el ALB `alb-ma`. Configura el Target Group con protocolo HTTP, puerto 80 y ruta de health check `/health.php`.
-5. Configura las variables de entorno de conexión y añade el siguiente User Data al Launch Template. Sustituye los valores de ejemplo por referencias seguras a secretos para un entorno real.
+5. Guarda la contraseña como SecureString en Parameter Store con el nombre `/lanitas-ma/DB_PASS`, añade el permiso IAM necesario al perfil de EC2 y usa `cloud/user-data.sh` como User Data del Launch Template, tras reemplazar el endpoint de ejemplo. Publica los estáticos indicados en `cloud/s3-assets/` en el bucket S3.
 
-```bash
-#!/bin/bash
-set -euxo pipefail
-
-dnf install -y httpd php php-fpm php-mysqlnd php-mbstring
-systemctl enable --now httpd php-fpm
-
-cat > /etc/httpd/conf.d/lanitas-ma.conf <<'APACHE'
-SetEnv DB_HOST "db-ma.xxxxxxxxxxxx.us-east-1.rds.amazonaws.com"
-SetEnv DB_NAME "lanitas_ma"
-SetEnv DB_USER "app_ma"
-SetEnv DB_PASS "REEMPLAZAR_DESDE_SECRETS_MANAGER"
-SetEnv S3_BASE_URL "https://web-static-ma-421627380147.s3.us-east-1.amazonaws.com"
-APACHE
-
-install -d -o apache -g apache /var/www/html
-# Copia index.php y health.php al document root de la AMI o recupéralos
-# desde un origen de despliegue privado y verificado.
-systemctl restart httpd
-```
-
-El ejemplo instala PHP-FPM, `mbstring` y la extensión MySQL; el driver PDO MySQL suele formar parte de los paquetes PHP de Amazon Linux 2023. Verifica que `PDO` y `pdo_mysql` estén habilitados en la imagen. Si se usa S3 para distribuir el código, otorga a la instancia un perfil IAM de solo lectura y valida el origen de despliegue.
+El User Data instala PHP-FPM, `mbstring`, la extensión MySQL y AWS CLI; el driver PDO MySQL suele formar parte de los paquetes PHP de Amazon Linux 2023. Verifica que `PDO` y `pdo_mysql` estén habilitados en la imagen. El clon usa el repositorio público y la rama por defecto `main`.
 
 Para crear las tablas manualmente desde una estación autorizada:
 
